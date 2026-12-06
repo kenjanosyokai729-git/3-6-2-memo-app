@@ -1,6 +1,9 @@
 import { useState } from 'react'
 import './App.css'
 
+const CATEGORIES = ['仕事', '個人', 'アイデア']
+const ALL = 'すべて'
+
 const formatDateTime = (date) =>
   new Intl.DateTimeFormat('ja-JP', {
     dateStyle: 'medium',
@@ -9,6 +12,8 @@ const formatDateTime = (date) =>
 
 function App() {
   const [text, setText] = useState('')
+  const [category, setCategory] = useState(CATEGORIES[0])
+  const [filter, setFilter] = useState(ALL)
   const [memos, setMemos] = useState([])
   const [editingId, setEditingId] = useState(null)
   const [editText, setEditText] = useState('')
@@ -18,7 +23,12 @@ function App() {
     const trimmed = text.trim()
     if (!trimmed) return
     setMemos((prev) => [
-      { id: crypto.randomUUID(), text: trimmed, createdAt: new Date() },
+      {
+        id: crypto.randomUUID(),
+        text: trimmed,
+        category,
+        createdAt: new Date(),
+      },
       ...prev,
     ])
     setText('')
@@ -48,11 +58,25 @@ function App() {
     setEditingId(null)
   }
 
+  const visibleMemos =
+    filter === ALL ? memos : memos.filter((memo) => memo.category === filter)
+
   return (
     <main className="app">
       <h1>メモアプリ</h1>
 
       <form className="memo-form" onSubmit={handleAdd}>
+        <select
+          value={category}
+          onChange={(e) => setCategory(e.target.value)}
+          aria-label="カテゴリ"
+        >
+          {CATEGORIES.map((c) => (
+            <option key={c} value={c}>
+              {c}
+            </option>
+          ))}
+        </select>
         <input
           type="text"
           value={text}
@@ -65,8 +89,22 @@ function App() {
         </button>
       </form>
 
+      <div className="filter-bar" role="group" aria-label="カテゴリで絞り込み">
+        {[ALL, ...CATEGORIES].map((c) => (
+          <button
+            key={c}
+            type="button"
+            className={filter === c ? 'filter-btn active' : 'filter-btn'}
+            aria-pressed={filter === c}
+            onClick={() => setFilter(c)}
+          >
+            {c}
+          </button>
+        ))}
+      </div>
+
       <ul className="memo-list">
-        {memos.map((memo) => (
+        {visibleMemos.map((memo) => (
           <li key={memo.id} className="memo-item">
             {editingId === memo.id ? (
               <form className="memo-form" onSubmit={handleSave}>
@@ -86,6 +124,7 @@ function App() {
               </form>
             ) : (
               <>
+                <span className="memo-category">{memo.category}</span>
                 <p className="memo-text">{memo.text}</p>
                 <div className="memo-footer">
                   <time
