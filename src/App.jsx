@@ -1,8 +1,19 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import './App.css'
 
 const CATEGORIES = ['仕事', '個人', 'アイデア']
 const ALL = 'すべて'
+const STORAGE_KEY = 'memos'
+
+const loadMemos = () => {
+  try {
+    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY))
+    if (!Array.isArray(saved)) return []
+    return saved.map((memo) => ({ ...memo, createdAt: new Date(memo.createdAt) }))
+  } catch {
+    return []
+  }
+}
 
 const formatDateTime = (date) =>
   new Intl.DateTimeFormat('ja-JP', {
@@ -14,9 +25,18 @@ function App() {
   const [text, setText] = useState('')
   const [category, setCategory] = useState(CATEGORIES[0])
   const [filter, setFilter] = useState(ALL)
-  const [memos, setMemos] = useState([])
+  const [memos, setMemos] = useState(loadMemos)
   const [editingId, setEditingId] = useState(null)
   const [editText, setEditText] = useState('')
+
+  // 追加・編集・削除でmemosが変わるたびにローカルストレージへ保存
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(memos))
+    } catch {
+      // 容量超過やプライベートモードなどで保存できない場合は無視
+    }
+  }, [memos])
 
   const handleAdd = (e) => {
     e.preventDefault()
