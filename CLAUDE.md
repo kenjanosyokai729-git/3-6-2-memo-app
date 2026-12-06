@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## プロジェクト概要
 
-React 19 + Vite 8 で作るメモアプリ（JavaScript / JSX のみ、TypeScript は未使用）。Vite の `react` テンプレートから作成し、デモ用の内容を削除した最小構成の状態。現時点で `src/App.jsx` は見出しを表示するだけ。UI の文言は日本語（`<html lang="ja">`）。
+React 19 + Vite 8 で作るメモアプリ（JavaScript / JSX のみ、TypeScript は未使用）。Vite の `react` テンプレートから作成。メモの追加・一覧表示（作成日時付き）・編集・削除を実装済み。UI の文言は日本語（`<html lang="ja">`）。
 
 ## コマンド
 
@@ -21,4 +21,5 @@ npm run lint       # oxlint による静的解析
 ## 補足
 
 - リンターは ESLint ではなく **oxlint**（設定: `.oxlintrc.json`、プラグイン `react` と `oxc`）。有効なルールは `react/rules-of-hooks`（error）と `react/only-export-components`（warn）。
-- エントリの流れ: `index.html` → `src/main.jsx`（StrictMode でルートを描画）→ `src/App.jsx`。グローバルスタイルは `src/index.css` のみで、コンポーネント別の CSS ファイルはまだない。
+- エントリの流れ: `index.html` → `src/main.jsx`（StrictMode でルートを描画）→ `src/App.jsx`。グローバルなリセットは `src/index.css`、画面のスタイルは `src/App.css`。
+- アプリは現状 `src/App.jsx` 1 ファイルに集約されている。メモ（`{ id, text, createdAt }`）は `useState` で保持するだけで、永続化はしていない（再読み込みで消える）。編集は一覧内のインライン編集（`editingId` / `editText` で管理）。
