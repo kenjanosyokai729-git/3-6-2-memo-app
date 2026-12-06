@@ -1,0 +1,59 @@
+.app {
+  max-width: 600px;
+  margin: 0 auto;
+  padding: 24px 16px;
+}
+
+.memo-form {
+  display: flex;
+  gap: 8px;
+}
+
+.memo-form input {
+  flex: 1;
+  padding: 8px;
+  font-size: 1rem;
+}
+
+.memo-form button {
+  padding: 8px 16px;
+  font-size: 1rem;
+}
+
+.memo-list {
+  list-style: none;
+  margin: 24px 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.memo-item {
+  border: 1px solid #ddd;
+  border-radius: 6px;
+  padding: 12px;
+}
+
+.memo-text {
+  margin: 0 0 8px;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.memo-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.memo-actions {
+  display: flex;
+  gap: 6px;
+}
+
+.memo-date {
+  font-size: 0.8rem;
+  color: #666;
+}
