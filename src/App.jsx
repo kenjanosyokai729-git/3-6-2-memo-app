@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react'
 import './App.css'
 
 const CATEGORIES = ['仕事', '個人', 'アイデア']
-const unusedForCiCheck = 1
 const ALL = 'すべて'
 const STORAGE_KEY = 'memos'
 
