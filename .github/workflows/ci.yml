@@ -1,0 +1,33 @@
+# PR ごとと、既定のブランチに入った後に、静的解析とビルドを実行する。秘密情報は使わず、Claude も呼ばない。
+# 置く場所: .github/workflows/ci.yml
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      # package-lock.json がコミットされていないと、cache と npm ci は失敗する
+      - run: npm ci
+      # 型チェックと自動テストはまだない。入れたらここに足す
+      - run: npm run lint -- --deny-warnings
+      - run: npm run build
