@@ -92,3 +92,8 @@
   font-size: 0.8rem;
   color: #666;
 }
+
+.error {
+  margin: 12px 0 0;
+  color: #b00020;
+}

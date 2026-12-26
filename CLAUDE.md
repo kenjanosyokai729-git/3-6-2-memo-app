@@ -22,7 +22,7 @@ npm run lint       # oxlint による静的解析
 
 - リンターは ESLint ではなく **oxlint**（設定: `.oxlintrc.json`、プラグイン `react` と `oxc`）。有効なルールは `react/rules-of-hooks`（error）と `react/only-export-components`（warn）。
 - エントリの流れ: `index.html` → `src/main.jsx`（StrictMode でルートを描画）→ `src/App.jsx`。グローバルなリセットは `src/index.css`、画面のスタイルは `src/App.css`。
-- アプリは現状 `src/App.jsx` 1 ファイルに集約されている。メモ（`{ id, text, category, createdAt }`）は `useState` で保持し、`useEffect` で変更のたびにローカルストレージ（キー `memos`）へ保存、初期表示時に `loadMemos` で読み込む（`createdAt` は ISO 文字列で保存し読み込み時に `Date` へ戻す）。編集は一覧内のインライン編集（`editingId` / `editText` で管理）。絞り込み（`filter`）は保存しない。
+- アプリは現状 `src/App.jsx` 1 ファイルに集約されている。メモ（`{ id, text, category, createdAt }`）は `useState` で保持し、初期表示時に `loadMemos` でローカルストレージ（キー `memos`）から読み込む。変更は必ず `update` を通す。`saveChange` が保存済みの最新を読み直して変更を当て、保存できてから画面を変える（失敗したら知らせを出し、入力を残す）。別のタブの保存は `storage` イベントで取り込む。読めない文字列は、次に保存するとき `memos-broken-<時刻>` に控える（`createdAt` は ISO 文字列のまま持ち、表示のときだけ日時に直す）。編集は一覧内のインライン編集（編集を始めたときのメモを持つ `editing` と、`editText` で管理）。絞り込み（`filter`）は保存しない。
 - 本物のメモは、人のブラウザの localStorage にだけある。Git にもサーバーにもない。ホスト名かポートを変えて開くと、別の保存先になる。
 - 設計の理由は `docs/design.md`、想定する危険は `docs/threat-model.md`。保存の形や画面の公開のしかたを変えるときは、先に両方を読む。
 
