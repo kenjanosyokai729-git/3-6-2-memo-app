@@ -16,51 +16,72 @@ const parseMemos = (raw) => {
   try {
     const saved = JSON.parse(raw)
     if (!Array.isArray(saved)) return null
-    return saved.map((memo) => ({ ...memo, createdAt: new Date(memo.createdAt) }))
+    return saved.every((memo) => memo && typeof memo === 'object') ? saved : null
   } catch {
     return null
   }
 }
 
+// 読めなければ memos は null
 const loadMemos = () => {
   try {
     const memos = parseMemos(localStorage.getItem(STORAGE_KEY))
-    return memos ? { memos, error: '' } : { memos: [], error: BROKEN_MESSAGE }
+    return memos ? { memos, error: '' } : { memos: null, error: BROKEN_MESSAGE }
   } catch {
-    return { memos: [], error: SAVE_ERROR_MESSAGE }
+    return { memos: null, error: SAVE_ERROR_MESSAGE }
   }
 }
 
 // 保存されている最新のメモに change を当てて保存する。
 // 画面が持つ古い一覧で上書きすると、別のタブで足したメモが消えるため、毎回読み直す。
+// 読めない形になっていたら、元の文字列を控えてから、画面に出ている shown に当てる。
 // 保存できなければ例外を投げ、保存済みの内容は変えない。
-const saveChange = (change) => {
+const saveChange = (change, shown) => {
   const raw = localStorage.getItem(STORAGE_KEY)
   const current = parseMemos(raw)
-  if (!current) localStorage.setItem(`${STORAGE_KEY}-broken-${Date.now()}`, raw)
-  const next = change(current ?? [])
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(next))
+  const next = change(current ?? shown)
+  if (current) {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(next))
+    return next
+  }
+  const backupKey = `${STORAGE_KEY}-broken-${Date.now()}`
+  localStorage.setItem(backupKey, raw)
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(next))
+  } catch (e) {
+    localStorage.removeItem(backupKey) // 元の文字列は残っているので、控えを重ねない
+    throw e
+  }
   return next
 }
 
-const formatDateTime = (date) =>
-  new Intl.DateTimeFormat('ja-JP', {
+const formatDateTime = (iso) => {
+  const date = new Date(iso)
+  if (Number.isNaN(date.getTime())) return '日時不明'
+  return new Intl.DateTimeFormat('ja-JP', {
     dateStyle: 'medium',
     timeStyle: 'short',
   }).format(date)
+}
 
 function App() {
   const [text, setText] = useState('')
   const [category, setCategory] = useState(CATEGORIES[0])
   const [filter, setFilter] = useState(ALL)
-  const [{ memos, error }, setStored] = useState(loadMemos)
-  const [editingId, setEditingId] = useState(null)
+  const [{ memos, error }, setStored] = useState(() => {
+    const loaded = loadMemos()
+    return { ...loaded, memos: loaded.memos ?? [] }
+  })
+  const [editing, setEditing] = useState(null) // 編集を始めたときのメモ
   const [editText, setEditText] = useState('')
 
   // 別のタブで保存されたら、この画面にも取り込む（key が null なのは全部消されたとき）
   useEffect(() => {
     const onStorage = (e) => {
-      if (e.key === STORAGE_KEY || e.key === null) setStored(loadMemos())
+      if (e.key !== STORAGE_KEY && e.key !== null) return
+      const loaded = loadMemos()
+      // 読めないときは、画面に出ている一覧を残す
+      setStored((prev) => ({ ...loaded, memos: loaded.memos ?? prev.memos }))
     }
     window.addEventListener('storage', onStorage)
     return () => window.removeEventListener('storage', onStorage)
@@ -69,7 +90,7 @@ function App() {
   // 保存できてから画面を変える。保存できたかどうかを返す
   const update = (change) => {
     try {
-      setStored({ memos: saveChange(change), error: '' })
+      setStored({ memos: saveChange(change, memos), error: '' })
       return true
     } catch {
       setStored((prev) => ({ ...prev, error: SAVE_ERROR_MESSAGE }))
@@ -86,7 +107,7 @@ function App() {
         id: crypto.randomUUID(),
         text: trimmed,
         category,
-        createdAt: new Date(),
+        createdAt: new Date().toISOString(),
       },
       ...prev,
     ])
@@ -95,30 +116,36 @@ function App() {
 
   const handleDelete = (id) => {
     const saved = update((prev) => prev.filter((memo) => memo.id !== id))
-    if (saved && editingId === id) setEditingId(null)
+    if (saved && editing?.id === id) setEditing(null)
   }
 
   const startEdit = (memo) => {
-    setEditingId(memo.id)
+    setEditing(memo)
     setEditText(memo.text)
   }
 
-  const cancelEdit = () => setEditingId(null)
+  const cancelEdit = () => setEditing(null)
 
   const handleSave = (e) => {
     e.preventDefault()
     const trimmed = editText.trim()
     if (!trimmed) return
+    // 別のタブで消されていたら、書いた文章を失わないように、メモとして足し直す
     const saved = update((prev) =>
-      prev.map((memo) =>
-        memo.id === editingId ? { ...memo, text: trimmed } : memo,
-      ),
+      prev.some((memo) => memo.id === editing.id)
+        ? prev.map((memo) =>
+            memo.id === editing.id ? { ...memo, text: trimmed } : memo,
+          )
+        : [{ ...editing, text: trimmed }, ...prev],
     )
-    if (saved) setEditingId(null)
+    if (saved) setEditing(null)
   }
 
-  const visibleMemos =
+  const filteredMemos =
     filter === ALL ? memos : memos.filter((memo) => memo.category === filter)
+  const editingRemoved =
+    editing !== null && !memos.some((memo) => memo.id === editing.id)
+  const visibleMemos = editingRemoved ? [editing, ...filteredMemos] : filteredMemos
 
   return (
     <main className="app">
@@ -168,10 +195,16 @@ function App() {
         ))}
       </div>
 
+      {editingRemoved && (
+        <p className="error" role="alert">
+          編集中のメモは、別のタブで消されました。「保存」を押すと、メモとして足し直します。
+        </p>
+      )}
+
       <ul className="memo-list">
         {visibleMemos.map((memo) => (
           <li key={memo.id} className="memo-item">
-            {editingId === memo.id ? (
+            {editing?.id === memo.id ? (
               <form className="memo-form" onSubmit={handleSave}>
                 <input
                   type="text"
@@ -194,7 +227,7 @@ function App() {
                 <div className="memo-footer">
                   <time
                     className="memo-date"
-                    dateTime={memo.createdAt.toISOString()}
+                    dateTime={memo.createdAt}
                   >
                     {formatDateTime(memo.createdAt)}
                   </time>
